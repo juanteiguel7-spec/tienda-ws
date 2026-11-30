@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Probador SOAP de la tienda</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; }
+  textarea, pre { width: 100%; font-family: monospace; font-size: 13px; box-sizing: border-box; }
+  textarea { height: 210px; }
+  pre { background: #f4f4f4; padding: 12px; min-height: 120px; white-space: pre-wrap; }
+  button { margin: 4px 6px 4px 0; padding: 6px 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Probador SOAP de la tienda</h1>
+<p>Servicio: <a href="TiendaService">TiendaService</a> · <a href="TiendaService?wsdl">ver el WSDL</a></p>
+
+<h2>1. Pedido (sobre SOAP)</h2>
+<p>Escribe dentro del Body la operacion que quieres llamar.</p>
+<textarea id="pedido"></textarea>
+<button onclick="enviar()">Enviar pedido</button>
+<button onclick="limpiar()">Volver al sobre vacio</button>
+
+<h2>2. Respuesta del servicio</h2>
+<pre id="respuesta">Aun no hay respuesta.</pre>
+
+<script>
+  var sobreVacio =
+    '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"\n' +
+    '               xmlns:ws="http://ws.tienda.uss.cl/">\n' +
+    '  <soap:Body>\n' +
+    '    <!-- escribe aqui la operacion -->\n' +
+    '  </soap:Body>\n' +
+    '</soap:Envelope>';
+
+  function limpiar() {
+    document.getElementById('pedido').value = sobreVacio;
+  }
+
+  // Envia el sobre SOAP por HTTP POST, igual que cualquier cliente SOAP
+  async function enviar() {
+    var salida = document.getElementById('respuesta');
+    salida.textContent = 'Enviando...';
+    try {
+      var r = await fetch('TiendaService', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/xml; charset=utf-8', 'SOAPAction': '""' },
+        body: document.getElementById('pedido').value
+      });
+      salida.textContent = 'HTTP ' + r.status + '\n\n' + ordenar(await r.text());
+    } catch (e) {
+      salida.textContent = 'No se pudo conectar con el servicio: ' + e;
+    }
+  }
+
+  // Agrega saltos de linea y sangria para leer la respuesta
+  function ordenar(xml) {
+    var nivel = 0;
+    return xml.replace(/>\s*</g, '>\n<').split('\n').map(function (linea) {
+      if (/^<\//.test(linea)) nivel--;
+      var texto = '  '.repeat(Math.max(nivel, 0)) + linea;
+      if (/^<[^!?\/]/.test(linea) && !/\/>$/.test(linea) && !/<\//.test(linea)) nivel++;
+      return texto;
+    }).join('\n');
+  }
+
+  limpiar();
+</script>
+</body>
+</html>
